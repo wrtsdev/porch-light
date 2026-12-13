@@ -42,7 +42,6 @@
     "@types/react-dom": "^19.3.0",
     "@types/supertest": "^7.2.1",
     "@vitejs/plugin-react": "^6.3.1",
-    "better-sqlite3": "^13.2.0",
     "jsdom": "^31.3.0",
     "supertest": "^7.3.2",
     "tailwindcss": "^4.3.5",
@@ -56,5 +55,8 @@
   "type": "module",
   "engines": {
     "node": ">=20"
+  },
+  "optionalDependencies": {
+    "better-sqlite3": "^13.2.0"
   }
 }
