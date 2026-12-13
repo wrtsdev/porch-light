@@ -37,7 +37,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
         ? {
             client: 'mysql2',
             // On Hostinger, the app must connect to 127.0.0.1 (not the srvNNNN.hstgr.io remote host).
-            host: env.DB_HOST ?? '127.0.0.1',
+            host: !env.DB_HOST || env.DB_HOST === 'localhost' ? '127.0.0.1' : env.DB_HOST,
             port: Number(env.DB_PORT ?? 3306),
             user: env.DB_USER ?? '',
             password: env.DB_PASSWORD ?? '',
