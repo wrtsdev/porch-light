@@ -1,0 +1,27 @@
+@import "tailwindcss";
+
+@theme {
+  --color-night: #0b1020;
+  --color-navy: #121a2e;
+  --color-panel: #171f33;
+  --color-line: #263049;
+  --color-charcoal: #1c1f26;
+  --color-ink: #f3ede2;
+  --color-mute: #a9b0c2;
+  --color-amber: #f5b544;
+  --color-gold: #ffd27a;
+  --color-ember: #e0793a;
+  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+html, body, #root { min-height: 100%; }
+body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+:focus-visible { outline: 2px solid var(--color-gold); outline-offset: 2px; border-radius: 6px; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+.glow-amber { box-shadow: 0 0 0 1px rgb(245 181 68 / .35), 0 8px 30px -8px rgb(245 181 68 / .45); }
+.fade-in { animation: fade .35s ease both; }
+@keyframes fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+video::cue { background: rgb(0 0 0 / .72); color: #fff; font-size: 1rem; }
