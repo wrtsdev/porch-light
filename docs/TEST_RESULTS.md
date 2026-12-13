@@ -11,6 +11,7 @@ Run on 2026-12-13 in the build workspace (Node 22, Linux, headless Chromium).
 | Production build (`npm run build`) | ✅ web 402 KB JS (118 KB gzip), server compiled |
 | Single-file preview build | ✅ 538 KB (188 KB gzip) incl. demo video |
 | `npm audit --omit=dev` | ✅ 0 vulnerabilities |
+| Clean install from the delivered zip (`npm ci && npm run build`) | ✅ exit 0, build succeeds |
 | Production server smoke test (SQLite) | ✅ /api/health ok, SEO title injected, SPA routes 200 |
 | Browser E2E (Chromium, 390×844 + 1280×860) | ✅ home → series → sign-in → play Ep 1 → locked Ep 4 → paywall → unlock with credits → StudioOS screens; 0 console/page errors |
 | Preview (demo mode, file://) | ✅ admin sign-in, Ep 1 video playing (currentTime 2.48 s), 0 errors |

@@ -26,6 +26,8 @@ Demo accounts (local/dev only; `SEED_DEMO_ACCOUNTS=true`): `viewer@demo.porchlig
 
 Browser-only demo mode (no server): `VITE_API_MODE=local npm run dev`.
 
+> `better-sqlite3` (local SQLite only) is an optional dependency, so a production install never needs a native build. If it fails to install on your machine, the API tests can't run: reinstall with network access to nodejs.org, or set `npm_config_nodedir` to your local Node install.
+
 ## Build and run in production
 
 ```bash
