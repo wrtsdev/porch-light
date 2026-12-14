@@ -26,9 +26,11 @@ export function createApp(db: Knex, config: AppConfig) {
           defaultSrc: ["'self'"],
           scriptSrc: ["'self'"],
           styleSrc: ["'self'", "'unsafe-inline'"],
-          imgSrc: ["'self'", 'data:', 'blob:'],
+          imgSrc: ["'self'", 'data:', 'blob:', 'https://*.b-cdn.net'],
           mediaSrc: ["'self'", 'blob:', 'https:'],
-          connectSrc: ["'self'"],
+          // Bunny Stream: direct TUS uploads + HLS manifests/segments fetched by hls.js
+          connectSrc: ["'self'", 'https://video.bunnycdn.com', 'https://*.b-cdn.net'],
+          workerSrc: ["'self'", 'blob:'],
           frameAncestors: ["'none'"],
           objectSrc: ["'none'"],
         },

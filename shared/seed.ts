@@ -185,7 +185,82 @@ export const EP1_SHOTS: { time: string; shot: string; action: string; audio: str
   { time: '58–65', shot: '08 Cliffhanger', action: 'Inside, the overhead fluorescent tube flickers once. Mara and Dottie look up. Hard cut to black before it goes out.', audio: 'Dottie, quietly: “Not this one too.” End sting. (For review)' },
 ];
 
+/** Video prompt pack (added 2026-12-13): stills in ChatGPT, motion in an image-to-video model. */
+export const VIDEO_PROMPT_PACK: GenerationPrompt[] = [
+  {
+    id: 'prm-pack-chatgpt-stills',
+    seriesId: CTL_ID,
+    title: 'ChatGPT: character sheets + Ep 01 keyframes',
+    kind: 'character',
+    provider: 'chatgpt-images',
+    tags: ['pack', 'ep01', 'keyframes', 'chatgpt'],
+    updatedAt: NOW,
+    body: `You're the visual development artist for "Chasing the Light," an original supernatural thriller made as vertical microdrama episodes. Generate images ONE AT A TIME, in vertical 9:16, photorealistic, cinematic. Wait for my "next" after each.
+
+LOOK (apply to every image): grounded urban realism; a rain-soaked Boston-inspired neighborhood street at night; cool blue-gray wet pavement and reflections against warm practical amber light (one streetlight, a bodega doorway); subtle film grain; natural performances; no text, no logos, no real business names, no watermarks.
+
+THREAT RULE: the darkness is an impossible ABSENCE: rain and reflections simply vanish at its edge. Never a creature, eyes, tentacles, silhouette or gore.
+
+CHARACTERS (keep identical in every image once approved):
+- MARA KLINE: former 911 dispatcher; observant, controlled. Charcoal raincoat, dark trousers, phone in hand.
+- DOTTIE: bodega owner, tough and protective; shop apron over a dark sweater; holds a baseball bat low.
+
+STEP 1: Character sheet for Mara: front, 3/4 and profile, neutral expression, plain dark backdrop, same outfit.
+STEP 2: Same for Dottie.
+STEP 3: After I approve both, make one keyframe (the first frame) for each shot of Episode 1, "The Last Normal Night":
+01 Wide: empty wet street at night; a far streetlight just went dark; the nearest amber light still on.
+02 Medium: Mara stops beneath the nearest streetlight, looking down the block, phone in hand.
+03 Insert: puddle at the curb; ripples stop at a clean, irregular edge where the rain vanishes.
+04 Close-up: Mara's face, confused, not panicked, lit by amber.
+05 Reverse: warm bodega doorway; Dottie holding the door, gesturing urgently, bat low.
+06 Tracking: Mara hurrying toward the shop; the streetlight behind her flickering. Keep her moving left to right.
+07 Doorway: inside looking out through the glass: the streetlight dead, darkness stopped at the warm pool of light.
+08 Interior: Mara and Dottie inside the bodega looking up at a flickering fluorescent tube.
+
+Keep the same faces, wardrobe, street layout and light direction across all shots.`,
+  },
+  {
+    id: 'prm-pack-i2v-template',
+    seriesId: CTL_ID,
+    title: 'Image-to-video shot template (attach keyframe)',
+    kind: 'shot',
+    provider: 'openart',
+    tags: ['pack', 'ep01', 'image-to-video', 'template'],
+    updatedAt: NOW,
+    body: `Animate the supplied image as one continuous vertical 9:16 shot, [5 or 10] seconds, photorealistic and cinematic. Preserve the character's face, hair, clothing and proportions exactly, plus the street geography and light sources. Restrained camera: [CAMERA]. Action: [ACTION]. Realistic rain and wet reflections; electrical flicker only where described. The darkness is an absence where rain and reflections vanish, never a visible creature. No cuts, no extra people, no text, no subtitles, no logos, no watermark.
+
+Ep 01 fill-ins:
+1. Locked camera. Far streetlight clicks off, then the next; the nearest stays lit.
+2. Slow push-in. Mara stops, looks down the block, lifts her phone.
+3. Locked macro. The dry edge of the puddle creeps slowly toward the camera.
+4. Slight drift. Mara watches the edge move; her brow tightens.
+5. Locked. Dottie swings the door wider and waves Mara in.
+6. Tracking left to right. Mara walks fast; the light behind her flickers.
+7. Locked, through the glass. The streetlight dies; the darkness halts at the warm light.
+8. Slow tilt up. The fluorescent tube flickers once. End on that frame.
+
+Run shot 1 once as the proof-of-style test before generating the rest (needs founder approval to spend credits).`,
+  },
+  {
+    id: 'prm-pack-delivery-spec',
+    seriesId: CTL_ID,
+    title: 'Episode master delivery spec (for Bunny Stream)',
+    kind: 'script',
+    provider: 'any-video',
+    tags: ['pack', 'delivery', 'spec'],
+    updatedAt: NOW,
+    body: `Finished episode file (upload in StudioOS → Content → Attach video):
+- 1080×1920 (9:16), MP4, H.264 video + AAC 48 kHz stereo
+- 24 fps constant, about 10 Mbps (Bunny re-encodes for adaptive streaming)
+- Mixed for phones at about −14 LUFS
+- Captions as a separate .vtt file (Content → Captions)
+- Name: CTL_S01E01_master_v1.mp4
+- QC before upload: identity, light direction, rain continuity, audio licensing, flicker warning if needed.`,
+  },
+];
+
 export const SEED_PROMPTS: GenerationPrompt[] = [
+  ...VIDEO_PROMPT_PACK,
   { id: 'prm-openart-template', seriesId: CTL_ID, title: 'OpenArt master template', kind: 'shot', provider: 'openart', tags: ['template', 'canon'], updatedAt: NOW, body: OPENART_TEMPLATE },
   {
     id: 'prm-proof-of-style',

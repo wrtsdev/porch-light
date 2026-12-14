@@ -475,6 +475,18 @@ export class LocalApi implements PorchLightApi {
     this.persist();
     return ep;
   }
+  async mediaStatus() {
+    return { label: 'Ready', ready: true, encodeProgress: 100 };
+  }
+  async getVideoService() {
+    return { provider: 'local' as const, libraryId: '', cdnHostname: '', hasApiKey: false, tokenAuth: false, fromEnvironment: false };
+  }
+  async saveVideoService(): Promise<never> {
+    throw new ApiError('The video service is configured on the live site, not in demo mode.');
+  }
+  async testVideoService(): Promise<never> {
+    throw new ApiError('The video service is configured on the live site, not in demo mode.');
+  }
   async attachCaptions(episodeId: string, vtt: string) {
     await this.requireRole('admin', 'producer');
     if (!vtt.trimStart().startsWith('WEBVTT')) throw new ApiError('Captions must be WebVTT (start with "WEBVTT").');

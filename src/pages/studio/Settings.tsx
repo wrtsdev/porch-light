@@ -1,8 +1,109 @@
 import { useEffect, useState } from 'react';
 import type { MonetizationConfig } from '../../../shared/types';
-import type { AuditEntry } from '../../lib/api';
+import type { AuditEntry, VideoServiceInfo } from '../../lib/api';
 import { errMsg, useApp } from '../../lib/store';
 import { Button, Field, Pill, inputCls } from '../../components/ui';
+
+function VideoServiceCard({ isAdmin }: { isAdmin: boolean }) {
+  const { api, toast } = useApp();
+  const [info, setInfo] = useState<VideoServiceInfo | null>(null);
+  const [form, setForm] = useState({ libraryId: '', cdnHostname: '', apiKey: '', tokenKey: '' });
+  const [result, setResult] = useState<string>('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    api
+      .getVideoService()
+      .then((v) => {
+        setInfo(v);
+        setForm((f) => ({ ...f, libraryId: v.libraryId, cdnHostname: v.cdnHostname }));
+      })
+      .catch(() => undefined);
+  }, [api]);
+
+  if (api.mode === 'local') {
+    return (
+      <section className="rounded-2xl border border-line p-5 lg:col-span-2">
+        <h2 className="font-display text-xl">Video service</h2>
+        <p className="mt-1 text-sm text-mute">Bunny Stream is set up on the live site. This demo preview plays a bundled clip instead.</p>
+      </section>
+    );
+  }
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      const v = await api.saveVideoService(form);
+      setInfo(v);
+      setForm((f) => ({ ...f, apiKey: '', tokenKey: '' }));
+      toast(v.provider === 'bunny' ? 'Video service connected' : 'Saved — still missing a field');
+    } catch (x) {
+      toast(errMsg(x), 'err');
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function test() {
+    setBusy(true);
+    setResult('Testing…');
+    try {
+      const r = await api.testVideoService();
+      const play = !r.playback.checked
+        ? 'Upload a video to check streaming.'
+        : r.playback.ok
+          ? `Streaming works (checked "${r.playback.title}").`
+          : `Streaming check failed${r.playback.status ? ` (HTTP ${r.playback.status})` : ''}. ${r.tokenAuth ? 'Check the token authentication key.' : 'Check the CDN hostname.'}`;
+      setResult(`Connected to library: ${r.videoCount} video(s). ${play}`);
+    } catch (x) {
+      setResult(errMsg(x));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="rounded-2xl border border-line p-5 lg:col-span-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-display text-xl">Video service — Bunny Stream</h2>
+        {info && <Pill tone={info.provider === 'bunny' ? 'amber' : 'warn'}>{info.provider === 'bunny' ? `Connected${info.tokenAuth ? ' · signed links on' : ' · signed links off'}` : 'Not set up'}</Pill>}
+      </div>
+      <p className="mb-4 mt-1 text-sm text-mute">
+        From your Bunny dashboard: Stream → your library → API. Keys are stored on the server and never sent back to the browser. Leave a key blank to keep the saved one.
+      </p>
+      {info?.fromEnvironment ? (
+        <p className="text-sm text-mute">Configured by server environment variables.</p>
+      ) : (
+        <form className="grid gap-3 sm:grid-cols-2" onSubmit={save}>
+          <Field label="Video library ID">
+            <input className={inputCls} inputMode="numeric" value={form.libraryId} onChange={(e) => setForm({ ...form, libraryId: e.target.value })} placeholder="e.g. 123456" />
+          </Field>
+          <Field label="CDN hostname">
+            <input className={inputCls} value={form.cdnHostname} onChange={(e) => setForm({ ...form, cdnHostname: e.target.value })} placeholder="vz-xxxxxxxx-xxx.b-cdn.net" />
+          </Field>
+          <Field label={`API key${info?.hasApiKey ? ' (saved)' : ''}`}>
+            <input className={inputCls} type="password" autoComplete="off" value={form.apiKey} onChange={(e) => setForm({ ...form, apiKey: e.target.value })} placeholder={info?.hasApiKey ? '••••••••' : 'Stream library API key'} />
+          </Field>
+          <Field label={`Token authentication key${info?.tokenAuth ? ' (saved)' : ''}`} hint="Optional, from Security → Token authentication. Turns on signed, expiring links.">
+            <input className={inputCls} type="password" autoComplete="off" value={form.tokenKey} onChange={(e) => setForm({ ...form, tokenKey: e.target.value })} placeholder={info?.tokenAuth ? '••••••••' : 'Optional'} />
+          </Field>
+          <div className="flex flex-wrap gap-2 sm:col-span-2">
+            <Button type="submit" disabled={!isAdmin || busy}>
+              {isAdmin ? 'Save' : 'Admin role required'}
+            </Button>
+            <Button type="button" variant="outline" disabled={busy || info?.provider !== 'bunny'} onClick={test}>
+              Test connection
+            </Button>
+          </div>
+        </form>
+      )}
+      {result && (
+        <p className="mt-3 text-sm" role="status">
+          {result}
+        </p>
+      )}
+    </section>
+  );
+}
 
 export default function Settings() {
   const { api, config, reload, toast, user } = useApp();
@@ -16,6 +117,7 @@ export default function Settings() {
 
   return (
     <div className="grid gap-6 lg:grid-cols-2">
+      <VideoServiceCard isAdmin={!!isAdmin} />
       <section className="rounded-2xl border border-line p-5">
         <h2 className="font-display text-xl">Monetization engine</h2>
         <p className="mb-4 mt-1 text-sm text-mute">
@@ -76,7 +178,7 @@ export default function Settings() {
             <span className="text-mute">AI providers</span> <Pill>Manual import only</Pill>
           </li>
           <li className="flex justify-between">
-            <span className="text-mute">Video delivery</span> <Pill>{api.mode === 'local' ? 'Bundled demo + IndexedDB' : 'App server (CDN planned)'}</Pill>
+            <span className="text-mute">Video delivery</span> <Pill>{api.mode === 'local' ? 'Bundled demo + IndexedDB' : 'See Video service'}</Pill>
           </li>
           <li className="flex justify-between">
             <span className="text-mute">Public deployment</span> <Pill tone="warn">Not published</Pill>

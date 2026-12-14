@@ -10,6 +10,7 @@ const KINDS: GenerationPrompt['kind'][] = ['character', 'scene', 'shot', 'voice'
 
 /** Provider-independent adapters. None call external APIs in this build. */
 export const PROVIDERS = [
+  { id: 'chatgpt-images', name: 'ChatGPT (stills)', status: 'manual export' },
   { id: 'openart', name: 'OpenArt', status: 'manual export' },
   { id: 'seedance', name: 'Seedance', status: 'planned' },
   { id: 'kling', name: 'Kling', status: 'planned' },

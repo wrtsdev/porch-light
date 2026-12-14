@@ -3,10 +3,12 @@ import path from 'node:path';
 import knexFactory, { type Knex } from 'knex';
 import type { AppConfig } from './config.js';
 import * as m001 from './migrations/001_init.js';
+import * as m002 from './migrations/002_video_prompt_pack.js';
 
 /** Migrations are imported (not globbed) so they work from both tsx and compiled JS. */
 const MIGRATIONS: Record<string, { up: (k: Knex) => Promise<void>; down: (k: Knex) => Promise<void> }> = {
   '001_init': m001,
+  '002_video_prompt_pack': m002,
 };
 
 const migrationSource: Knex.MigrationSource<string> = {

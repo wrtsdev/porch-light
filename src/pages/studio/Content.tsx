@@ -39,6 +39,8 @@ export default function Content() {
   const [editEp, setEditEp] = useState<Episode | null>(null);
   const [eps, setEps] = useState<Episode[]>([]);
   const [busy, setBusy] = useState(false);
+  const [upload, setUpload] = useState<{ epId: string; phase: 'uploading' | 'processing'; pct: number; label?: string; failed?: boolean } | null>(null);
+  const [svc, setSvc] = useState<'bunny' | 'local'>('local');
 
   async function load(select?: string) {
     const s = await api.listSeries({ includeArchived: true });
@@ -48,6 +50,28 @@ export default function Content() {
     if (id) setEps(await api.listEpisodes(id));
     await reload();
   }
+  useEffect(() => {
+    api.getVideoService().then((v) => setSvc(v.provider)).catch(() => undefined);
+  }, [api]);
+
+  async function watchEncoding(epId: string, assetId: string) {
+    for (let i = 0; i < 360; i++) {
+      try {
+        const s = await api.mediaStatus(assetId);
+        setUpload({ epId, phase: 'processing', pct: s.encodeProgress, label: s.label, failed: s.failed });
+        if (s.ready) {
+          toast('Video is ready to stream');
+          setUpload(null);
+          return;
+        }
+        if (s.failed) return;
+      } catch {
+        /* keep polling */
+      }
+      await new Promise((r) => setTimeout(r, 5000));
+    }
+  }
+
   useEffect(() => {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -80,12 +104,16 @@ export default function Content() {
     const err = validateUpload(file, 'video');
     if (err) return toast(err, 'err');
     setBusy(true);
+    setUpload({ epId: ep.id, phase: 'uploading', pct: 0 });
     try {
-      await api.attachVideo(ep.id, file);
-      toast(`Attached ${file.name} to Ep ${ep.number}`);
+      const res = await api.attachVideo(ep.id, file, (p) => setUpload({ epId: ep.id, ...p }));
+      toast(`Uploaded ${file.name} to Ep ${ep.number}`);
       await load();
+      if (res.pendingAssetId) void watchEncoding(ep.id, res.pendingAssetId);
+      else setUpload(null);
     } catch (x) {
       toast(errMsg(x), 'err');
+      setUpload(null);
     } finally {
       setBusy(false);
     }
@@ -180,7 +208,21 @@ export default function Content() {
               <Icon name="plus" className="h-4 w-4" /> Episode
             </Button>
           </div>
-          {busy && <p className="mt-2 text-sm text-gold">Importing video…</p>}
+          {upload && (
+            <div className="mt-3 rounded-2xl border border-amber/30 bg-amber/5 p-3 text-sm" role="status" aria-live="polite">
+              <p>
+                Ep {eps.find((e) => e.id === upload.epId)?.number}:{' '}
+                {upload.failed
+                  ? `Video service reported: ${upload.label}. Try uploading again.`
+                  : upload.phase === 'uploading'
+                    ? `Uploading… ${upload.pct}%`
+                    : `${upload.label ?? 'Processing'}… ${upload.pct}% (you can leave this page; it keeps going)`}
+              </p>
+              <div className="mt-2 h-1.5 rounded-full bg-white/10">
+                <div className={`h-1.5 rounded-full ${upload.failed ? 'bg-red-400' : 'bg-amber'}`} style={{ width: `${upload.pct}%` }} />
+              </div>
+            </div>
+          )}
           <div className="mt-3 overflow-x-auto rounded-2xl border border-line">
             <table className="w-full min-w-[720px] text-sm">
               <thead className="bg-white/5 text-left text-xs uppercase tracking-wider text-mute">
@@ -209,14 +251,14 @@ export default function Content() {
                     </td>
                     <td className="p-3 text-xs">{e.access === 'free' ? 'Free' : `Premium · ${e.priceCredits} cr`}</td>
                     <td className="p-3 text-xs text-mute">
-                      {e.videoAssetId ? 'Imported video' : e.videoUrl?.startsWith('demo://') ? 'Demo clip' : e.videoUrl ? 'Remote URL' : '—'}
+                      {upload?.epId === e.id ? (upload.phase === 'uploading' ? `Uploading ${upload.pct}%` : upload.label ?? 'Processing') : e.videoAssetId ? 'Imported video' : e.videoUrl?.startsWith('demo://') ? 'Demo clip' : e.videoUrl ? 'Remote URL' : '—'}
                       {e.captionsVtt ? ' · CC' : ''}
                     </td>
                     <td className="p-3">
                       <div className="flex justify-end gap-1">
                         <label className="cursor-pointer rounded-full bg-white/5 px-3 py-1.5 text-xs hover:bg-white/10">
                           Attach video
-                          <input type="file" accept="video/mp4,video/webm,video/quicktime" className="sr-only" onChange={(x) => attach(e, x.target.files?.[0])} />
+                          <input type="file" accept="video/mp4,video/webm,video/quicktime" className="sr-only" disabled={busy} onChange={(x) => { void attach(e, x.target.files?.[0]); x.target.value = ''; }} />
                         </label>
                         <label className="cursor-pointer rounded-full bg-white/5 px-3 py-1.5 text-xs hover:bg-white/10">
                           Captions
@@ -234,9 +276,11 @@ export default function Content() {
           </div>
           <p className="mt-2 text-xs text-mute">
             {api.mode === 'local'
-              ? 'Demo mode: imported videos are stored in this browser (IndexedDB) and never uploaded.'
-              : 'Videos upload to the configured storage adapter. Use a video CDN before scaling (see docs/ARCHITECTURE.md).'}{' '}
-            Accepted: MP4, WebM, MOV up to 500 MB. Captions: WebVTT.
+              ? 'Demo mode: imported videos are stored in this browser (IndexedDB) and never uploaded. Accepted: MP4, WebM, MOV up to 500 MB.'
+              : svc === 'bunny'
+                ? 'Videos upload straight to Bunny Stream, which encodes them for adaptive streaming (usually a minute or two). Accepted: MP4, WebM, MOV.'
+                : 'Video service not set up: uploads go to this server (testing only, up to 500 MB). Set up Bunny Stream in Settings.'}{' '}
+            Captions: WebVTT.
           </p>
         </section>
       )}

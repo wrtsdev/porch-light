@@ -20,7 +20,7 @@ Read this first in every development session.
 - `shared/` is framework-free TypeScript used by web and API. `decideAccess()` is the single entitlement rule; the API re-checks it server-side before issuing a media URL.
 - Web: Vite + React 19 + TS + Tailwind 4, PWA. `PorchLightApi` interface with two implementations: `LocalApi` (browser-only demo/preview) and `HttpApi` (REST).
 - API: Express 5 + knex. MySQL/MariaDB in production (Hostinger, host **127.0.0.1**), SQLite for dev/tests. Migrations are imported explicitly in `server/db.ts`.
-- Video: served via HMAC-signed, 1-hour URLs from `/api/media/:token`. Must move to a video CDN (Cloudflare Stream / Bunny Stream / Mux) before Stage 2; keep video delivery out of the app server.
+- Video: **Bunny Stream** (`server/videoService.ts`). StudioOS uploads go browser → Bunny over TUS with server-signed, short-lived credentials; playback gets a 1-hour HS256 directory-token HLS URL only after `decideAccess`; hls.js loads on demand (Safari plays natively). Without Bunny settings, the fallback is local disk via signed `/api/media/:token` URLs (testing only).
 - AI providers, payments and CRM live behind interfaces in `server/providers.ts`. All are stubs. Do not claim an integration works until it's implemented and tested.
 
 ## Deployment (staging)
@@ -33,7 +33,7 @@ Read this first in every development session.
 - State-changing requests require the `X-Requested-With: porchlight` header (CSRF). Sessions are httpOnly, SameSite=Lax cookies; only the token hash is stored.
 - Money and credit changes go through `applyCredits()`: transactional, non-negative balance, ledger row, optional Idempotency-Key.
 - Every StudioOS write calls `audit()`.
-- Secrets only in environment variables. Never in code, the client bundle, git, or docs.
+- Secrets only in environment variables or server-side `app_config` (D-008: Bunny keys, entered by admins in StudioOS). Never in code, the client bundle, API responses, git, or docs.
 - Accessibility: WCAG 2.2 AA target, with keyboard paths, visible focus, labeled controls, captions on, and reduced-motion respected.
 - Keep sample data visibly labeled ("SAMPLE" / "ILLUSTRATIVE").
 
@@ -46,4 +46,5 @@ Read this first in every development session.
 - D-001: Vite SPA + Express instead of Next.js, so the app runs as one Node.js process on Hostinger shared/cloud hosting and keeps clean SEO via server-injected meta.
 - D-002: MySQL (Hostinger-included) over Supabase/Postgres for Build 001, at $0 incremental cost. The schema is portable via knex.
 - D-003: Starter Kit v0.1 is canonical. The invented demo slate was removed; only *Chasing the Light* is listed.
+- D-008: Bunny Stream keys may live in `app_config` (admin-entered, never returned) because Hostinger's API env replace would wipe the platform-generated DB password. `BUNNY_*` env vars override when set.
 - D-004: Kit analytics event names: episode_start, episode_complete, next_episode_start, paywall_view, purchase_completed, subscription_cancelled (+ paid_intent_click, email_capture).

@@ -32,3 +32,13 @@ Redeploy the previous Git commit (auto-deploy) or re-run `hostinger up` from the
 
 ## Going public (later, separate approval)
 Remove `STAGING_BASIC_AUTH`, attach a custom domain (`connect-domain` flow, no changes to existing records), move video to a CDN, and complete the P1/P2 backlog security items.
+
+## Video service: Bunny Stream
+
+1. Create a bunny.net account, then **Stream → Add video library** (e.g. "porch-light-staging"). Pick replication regions near your viewers.
+2. In the library's **API** tab, copy the **Video library ID**, the **API key** and the **CDN hostname** (`vz-….b-cdn.net`).
+3. Optional (recommended before public launch): turn on **Security → CDN token authentication**, and copy the **token authentication key**.
+4. In StudioOS → Settings → Video service, paste the values, **Save**, then **Test connection**.
+5. StudioOS → Content → **Attach video** now uploads straight to Bunny and shows encoding progress. Viewers stream adaptive HLS; Safari plays it natively and other browsers load hls.js.
+
+Uploads that went to the app server before Bunny was set up keep playing from the server. Re-attach them to move them to Bunny.

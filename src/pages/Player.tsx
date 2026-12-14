@@ -49,6 +49,38 @@ export default function Player() {
     void load();
   }, [load, user?.subscription.status, user?.unlockedEpisodeIds.length, user?.unlockedSeriesIds.length]);
 
+  // Adaptive HLS from the video service: Safari/iOS play it natively; other
+  // browsers load hls.js on demand (kept out of the main bundle).
+  const isHls = !!pb?.src && pb.src.includes('.m3u8');
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v || !pb?.src || !isHls) return;
+    if (v.canPlayType('application/vnd.apple.mpegurl')) {
+      v.src = pb.src;
+      return;
+    }
+    let destroyed = false;
+    let hls: { destroy: () => void } | null = null;
+    void import('hls.js').then(({ default: Hls }) => {
+      if (destroyed) return;
+      if (!Hls.isSupported()) {
+        toast('This browser cannot play adaptive video.', 'err');
+        return;
+      }
+      const h = new Hls({ capLevelToPlayerSize: true });
+      h.on(Hls.Events.ERROR, (_e, data) => {
+        if (data.fatal) toast('Video could not load. It may still be processing.', 'err');
+      });
+      h.loadSource(pb.src!);
+      h.attachMedia(v);
+      hls = h;
+    });
+    return () => {
+      destroyed = true;
+      hls?.destroy();
+    };
+  }, [pb?.src, isHls, toast]);
+
   const saveProgress = useCallback(
     (force = false) => {
       const v = videoRef.current;
@@ -175,7 +207,7 @@ export default function Player() {
           <video
             key={ep.id}
             ref={videoRef}
-            src={pb.src}
+            src={isHls ? undefined : pb.src}
             className="h-full w-full object-cover"
             playsInline
             autoPlay

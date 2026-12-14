@@ -25,6 +25,27 @@ export interface Playback {
 
 export type PublicCharacter = Pick<Character, 'id' | 'seriesId' | 'name' | 'description' | 'personality' | 'biography'>;
 
+export interface VideoServiceInfo {
+  provider: 'bunny' | 'local';
+  libraryId: string;
+  cdnHostname: string;
+  hasApiKey: boolean;
+  tokenAuth: boolean;
+  fromEnvironment: boolean;
+}
+
+export interface MediaStatus {
+  label: string;
+  ready: boolean;
+  failed?: boolean;
+  encodeProgress: number;
+}
+
+export interface UploadProgress {
+  phase: 'uploading' | 'processing';
+  pct: number;
+}
+
 export interface AuditEntry {
   id: string;
   at: string;
@@ -88,7 +109,12 @@ export interface PorchLightApi {
   saveSeries(s: Series): Promise<Series>;
   saveEpisode(e: Episode): Promise<Episode>;
   deleteEpisode(id: string): Promise<void>;
-  attachVideo(episodeId: string, file: File): Promise<Episode>;
+  /** Local disk / IndexedDB, or direct-to-Bunny Stream when the video service is set up. */
+  attachVideo(episodeId: string, file: File, onProgress?: (p: UploadProgress) => void): Promise<Episode & { pendingAssetId?: string }>;
+  mediaStatus(assetId: string): Promise<MediaStatus>;
+  getVideoService(): Promise<VideoServiceInfo>;
+  saveVideoService(patch: { libraryId?: string; cdnHostname?: string; apiKey?: string; tokenKey?: string }): Promise<VideoServiceInfo>;
+  testVideoService(): Promise<{ ok: boolean; videoCount: number; tokenAuth: boolean; playback: { checked: boolean; ok?: boolean; status?: number; title?: string } }>;
   attachCaptions(episodeId: string, vtt: string): Promise<Episode>;
   list<K extends StudioResource>(resource: K): Promise<StudioResourceMap[K][]>;
   save<K extends StudioResource>(resource: K, item: StudioResourceMap[K]): Promise<StudioResourceMap[K]>;

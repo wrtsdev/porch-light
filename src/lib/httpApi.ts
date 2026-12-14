@@ -1,5 +1,6 @@
 import type { AnalyticsEvent, Episode, MonetizationConfig, Series, UserProfile, ViewingProgress } from '../../shared/types';
-import { ApiError, type PorchLightApi, type StudioResource, type StudioResourceMap } from './api';
+import { ApiError, type MediaStatus, type PorchLightApi, type StudioResource, type StudioResourceMap, type UploadProgress, type VideoServiceInfo } from './api';
+import { tusUpload } from './tus';
 import { currentAttribution, sessionId } from './analytics';
 
 /** One idempotency key per purchase click, so retries never double-charge. */
@@ -66,9 +67,31 @@ export class HttpApi implements PorchLightApi {
   saveSeries = (s: Series) => this.req<Series>('PUT', `/studio/series/${s.id}`, s);
   saveEpisode = (e: Episode) => this.req<Episode>('PUT', `/studio/episodes/${e.id}`, e);
   deleteEpisode = (id: string) => this.req<void>('DELETE', `/studio/episodes/${id}`);
-  // Raw streamed upload; the server validates type, size and magic bytes.
-  attachVideo = (episodeId: string, file: File) =>
-    this.req<Episode>('POST', `/studio/episodes/${episodeId}/video`, file, { 'Content-Type': file.type, 'X-Filename': file.name.replace(/[^A-Za-z0-9._ -]/g, '') });
+  /**
+   * With Bunny Stream set up: the server creates the video and signs short-lived TUS
+   * credentials, the browser uploads straight to Bunny (the app server never carries
+   * the bytes), then the server links it. Otherwise: raw streamed upload to the app server.
+   */
+  attachVideo = async (episodeId: string, file: File, onProgress?: (p: UploadProgress) => void) => {
+    const svc = await this.getVideoService();
+    if (svc.provider !== 'bunny') {
+      return this.req<Episode>('POST', `/studio/episodes/${episodeId}/video`, file, { 'Content-Type': file.type, 'X-Filename': file.name.replace(/[^A-Za-z0-9._ -]/g, '') });
+    }
+    const start = await this.req<{ assetId: string; endpoint: string; headers: Record<string, string>; metadata: Record<string, string> }>(
+      'POST',
+      `/studio/episodes/${episodeId}/video/bunny`,
+      { filename: file.name, mime: file.type, size: file.size },
+    );
+    await tusUpload(file, start.endpoint, start.headers, start.metadata, (pct) => onProgress?.({ phase: 'uploading', pct }));
+    onProgress?.({ phase: 'processing', pct: 0 });
+    const ep = await this.req<Episode>('POST', `/studio/episodes/${episodeId}/video/bunny/${start.assetId}/complete`, {});
+    return { ...ep, pendingAssetId: start.assetId };
+  };
+  mediaStatus = (assetId: string) => this.req<MediaStatus>('GET', `/studio/media/${assetId}/status`);
+  getVideoService = () => this.req<VideoServiceInfo>('GET', '/studio/video-service');
+  saveVideoService = (patch: { libraryId?: string; cdnHostname?: string; apiKey?: string; tokenKey?: string }) =>
+    this.req<VideoServiceInfo>('PUT', '/studio/video-service', patch);
+  testVideoService = () => this.req<Awaited<ReturnType<PorchLightApi['testVideoService']>>>('POST', '/studio/video-service/test', {});
   attachCaptions = (episodeId: string, vtt: string) => this.req<Episode>('PUT', `/studio/episodes/${episodeId}/captions`, { vtt });
   list = <K extends StudioResource>(resource: K) => this.req<StudioResourceMap[K][]>('GET', `/studio/${resource}`);
   save = <K extends StudioResource>(resource: K, item: StudioResourceMap[K]) =>

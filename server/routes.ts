@@ -12,6 +12,7 @@ import { TABLE, fromRow, nowIso, toRow } from './model.js';
 import { configPatch, episodeSchema, eventsSchema, profilePatch, progressSchema, resourceSchemas, seriesSchema, signInSchema, signUpSchema } from './schemas.js';
 import { HttpError, applyCredits, audit, getConfig, grantEntitlement, loadProfile, newId, setConfig, signMedia, verifyMedia } from './services.js';
 import { ensureUser } from './seed.js';
+import { BUNNY_TUS_ENDPOINT, bunnyReady, createBunnyVideo, getBunnyVideo, listBunnyVideos, loadBunny, publicView, saveBunny, signBunnyHls, tusCredentials } from './videoService.js';
 import { z } from 'zod';
 
 const DEMO_VIDEO = path.join(ROOT, 'src', 'assets', 'demo-ctl.mp4');
@@ -120,7 +121,17 @@ export function apiRouter(db: Knex, config: AppConfig) {
     const d = decideAccess(ep, req.user ?? null, await getConfig(db));
     if (!d.allowed) return res.json({ allowed: false, reason: d.reason, priceCredits: d.priceCredits });
     let key: string | null = null;
-    if (ep.videoAssetId) key = `asset:${ep.videoAssetId}`;
+    const captionsUrl = ep.captionsVtt ? `/api/episodes/${ep.id}/captions.vtt` : undefined;
+    if (ep.videoAssetId) {
+      const asset = await db('media_assets').where({ id: ep.videoAssetId }).first();
+      if (asset?.storage === 'bunny') {
+        const { settings } = await loadBunny(db);
+        if (!bunnyReady(settings)) return res.json({ allowed: false, reason: 'no-media', priceCredits: 0 });
+        // Signed directory token: 1 hour, covers every HLS rendition and segment of this video only.
+        return res.json({ allowed: true, reason: d.reason, priceCredits: 0, src: signBunnyHls(settings.cdnHostname, asset.storage_key, settings.tokenKey), captionsUrl });
+      }
+      key = `asset:${ep.videoAssetId}`;
+    }
     else if (ep.videoUrl === 'demo://chasing-the-light') key = 'demo:ctl';
     else if (ep.videoUrl?.startsWith('https://')) return res.json({ allowed: true, reason: d.reason, priceCredits: 0, src: ep.videoUrl, captionsUrl: ep.captionsVtt ? `/api/episodes/${ep.id}/captions.vtt` : undefined });
     if (!key) return res.json({ allowed: false, reason: 'no-media', priceCredits: 0 });
@@ -413,6 +424,94 @@ export function apiRouter(db: Knex, config: AppConfig) {
     if (!n) throw new HttpError(404, 'Episode not found');
     await audit(db, u.email, 'episode.captions', req.params.id, req.ip);
     res.json(fromRow('episodes', (await db('episodes').where({ id: req.params.id }).first())!));
+  });
+
+  // ---------- video service (Bunny Stream) ----------
+  studio.get('/video-service', async (req, res) => {
+    requireRole(req, 'admin', 'producer');
+    const { settings, fromEnvironment } = await loadBunny(db);
+    res.json(publicView(settings, fromEnvironment));
+  });
+
+  studio.put('/video-service', async (req, res) => {
+    const u = requireRole(req, 'admin');
+    const b = parse(
+      z.object({
+        libraryId: z.string().trim().regex(/^\d{1,12}$/, 'Library ID is a number').optional(),
+        cdnHostname: z.string().trim().max(253).regex(/^(https?:\/\/)?[a-z0-9.-]+\.[a-z]{2,}\/?$/i, 'CDN hostname like vz-xxxx.b-cdn.net').optional(),
+        apiKey: z.string().trim().max(200).optional(),
+        tokenKey: z.string().trim().max(200).optional(),
+      }),
+      req.body,
+    );
+    const { fromEnvironment } = await loadBunny(db);
+    if (fromEnvironment) throw new HttpError(409, 'Video service is configured by environment variables on the server.');
+    const next = await saveBunny(db, b);
+    await audit(db, u.email, 'video_service.update', `library ${next.libraryId}`, req.ip);
+    res.json(publicView(next, false));
+  });
+
+  studio.post('/video-service/test', async (req, res) => {
+    requireRole(req, 'admin', 'producer');
+    const { settings } = await loadBunny(db);
+    if (!bunnyReady(settings)) throw new HttpError(400, 'Enter the library ID, API key and CDN hostname first.');
+    const list = await listBunnyVideos(settings);
+    const ready = list.items.find((v) => v.status === 4);
+    let playback: { checked: boolean; status?: number; ok?: boolean; title?: string } = { checked: false };
+    if (ready) {
+      try {
+        const r = await fetch(signBunnyHls(settings.cdnHostname, ready.guid, settings.tokenKey, 300), { signal: AbortSignal.timeout(10000) });
+        playback = { checked: true, status: r.status, ok: r.ok, title: ready.title };
+      } catch {
+        playback = { checked: true, ok: false, title: ready.title };
+      }
+    }
+    res.json({ ok: true, videoCount: list.totalItems, tokenAuth: !!settings.tokenKey, playback });
+  });
+
+  /** Step 1 of an upload: create the Bunny video and hand the browser short-lived TUS credentials. */
+  studio.post('/episodes/:id/video/bunny', async (req, res) => {
+    const u = requireRole(req, 'admin', 'producer');
+    const b = parse(
+      z.object({ filename: z.string().max(200), mime: z.enum(['video/mp4', 'video/webm', 'video/quicktime']), size: z.number().int().min(1).max(20 * 1024 ** 3) }),
+      req.body,
+    );
+    const ep = await db('episodes').where({ id: req.params.id }).first();
+    if (!ep) throw new HttpError(404, 'Episode not found');
+    const { settings } = await loadBunny(db);
+    if (!bunnyReady(settings)) throw new HttpError(400, 'Bunny Stream is not set up yet (StudioOS → Settings).');
+    const series = await db('series').where({ id: ep.series_id }).first();
+    const title = `${series?.title ?? 'Series'} S${String(ep.season).padStart(2, '0')}E${String(ep.number).padStart(2, '0')} — ${ep.title}`;
+    const guid = await createBunnyVideo(settings, title);
+    const assetId = newId('vid');
+    await db('media_assets').insert({
+      id: assetId, kind: 'video', filename: b.filename.replace(/[^A-Za-z0-9._ -]/g, '').slice(0, 120) || 'upload', mime: b.mime,
+      bytes: b.size, storage: 'bunny', storage_key: guid, sha256: null, uploaded_by: u.id, created_at: nowIso(),
+    });
+    await audit(db, u.email, 'episode.video_upload_started', `${ep.id} -> bunny ${guid}`, req.ip);
+    res.status(201).json({ assetId, endpoint: BUNNY_TUS_ENDPOINT, headers: tusCredentials(settings, guid), metadata: { filetype: b.mime, title } });
+  });
+
+  /** Step 2: browser finished the TUS upload; link the asset to the episode. */
+  studio.post('/episodes/:id/video/bunny/:assetId/complete', async (req, res) => {
+    const u = requireRole(req, 'admin', 'producer');
+    const ep = await db('episodes').where({ id: req.params.id }).first();
+    const asset = await db('media_assets').where({ id: req.params.assetId, storage: 'bunny' }).first();
+    if (!ep || !asset) throw new HttpError(404, 'Episode or upload not found');
+    await db('episodes').where({ id: ep.id }).update({ video_asset_id: asset.id, status: ep.status === 'placeholder' ? 'demo' : ep.status, updated_at: nowIso() });
+    await audit(db, u.email, 'episode.video_attach', `${ep.id} <- bunny ${asset.storage_key} (${asset.filename})`, req.ip);
+    res.json(fromRow('episodes', (await db('episodes').where({ id: ep.id }).first())!));
+  });
+
+  studio.get('/media/:assetId/status', async (req, res) => {
+    requireRole(req, 'admin', 'producer', 'analyst');
+    const asset = await db('media_assets').where({ id: req.params.assetId }).first();
+    if (!asset) throw new HttpError(404, 'Media not found');
+    if (asset.storage !== 'bunny') return res.json({ provider: 'local', label: 'Ready', ready: true, encodeProgress: 100 });
+    const { settings } = await loadBunny(db);
+    if (!bunnyReady(settings)) throw new HttpError(400, 'Bunny Stream is not set up.');
+    const v = await getBunnyVideo(settings, asset.storage_key);
+    res.json({ provider: 'bunny', ...v, ready: v.status === 4, failed: v.status === 5 || v.status === 6 });
   });
 
   type Res = keyof typeof resourceSchemas;
