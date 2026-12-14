@@ -21,3 +21,26 @@ export const KEYART: Record<string, KeyArt> = {
 };
 
 export const keyArtFor = (slug?: string) => (slug ? KEYART[slug] : undefined);
+
+// Episode artwork (thumbnail + player opening frame). Ep 01 still = Shot 02 keyframe.
+import e01Poster from '../assets/ctl-e01-poster.webp';
+import e01Thumb from '../assets/ctl-e01-thumb.webp';
+import maraPortrait from '../assets/char-mara-portrait.webp';
+
+export interface EpisodeArt {
+  poster: string;
+  thumb: string;
+  alt: string;
+}
+
+export const EPISODE_ART: Record<string, EpisodeArt> = {
+  'ep-ctl-1-1': {
+    poster: e01Poster,
+    thumb: e01Thumb,
+    alt: 'Mara Kline stands in heavy rain under an amber streetlight outside a lit shop, phone in hand, looking down the dark block.',
+  },
+};
+
+export const CHARACTER_ART: Record<string, { portrait: string; alt: string }> = {
+  'chr-ctl-1': { portrait: maraPortrait, alt: 'Mara Kline in a wet raincoat under a streetlight, holding her phone.' },
+};

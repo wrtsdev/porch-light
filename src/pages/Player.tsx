@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import type { Playback } from '../lib/api';
 import { errMsg, useApp } from '../lib/store';
 import { Button, Icon, Pill, fmtTime } from '../components/ui';
+import { EPISODE_ART } from '../lib/keyart';
 
 export default function Player() {
   const { episodeId } = useParams();
@@ -210,6 +211,7 @@ export default function Player() {
             src={isHls ? undefined : pb.src}
             className="h-full w-full object-cover"
             playsInline
+            poster={EPISODE_ART[ep.id]?.poster}
             autoPlay
             preload="auto"
             aria-label={`${s.title}, episode ${ep.number}: ${ep.title}`}

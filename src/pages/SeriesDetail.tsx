@@ -6,7 +6,7 @@ import type { PublicCharacter } from '../lib/api';
 import { errMsg, useApp } from '../lib/store';
 import { seriesJsonLd, useSeo } from '../lib/seo';
 import { CoverArt } from '../components/CoverArt';
-import { keyArtFor } from '../lib/keyart';
+import { CHARACTER_ART, EPISODE_ART, keyArtFor } from '../lib/keyart';
 import { Button, Icon, Pill, StatusBadge, fmtTime, inputCls } from '../components/ui';
 
 export default function SeriesDetail() {
@@ -174,7 +174,14 @@ export default function SeriesDetail() {
                   className={`flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition ${placeholder ? 'border-dashed border-line' : 'border-line hover:border-amber/40'}`}
                   aria-label={`Episode ${ep.number}: ${ep.title}. ${placeholder ? 'In development' : d.allowed ? 'Available' : 'Locked'}`}
                 >
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/5 font-display text-lg text-gold">{ep.number}</span>
+                  {EPISODE_ART[ep.id] ? (
+                    <span className="relative h-14 w-10 shrink-0 overflow-hidden rounded-lg">
+                      <img src={EPISODE_ART[ep.id].thumb} alt="" className="h-full w-full object-cover" style={{ objectPosition: '40% 25%' }} loading="lazy" />
+                      <span className="absolute bottom-0.5 left-1 font-display text-sm text-gold drop-shadow">{ep.number}</span>
+                    </span>
+                  ) : (
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/5 font-display text-lg text-gold">{ep.number}</span>
+                  )}
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">{ep.title}</span>
                     <span className="block text-xs text-mute">
@@ -210,10 +217,13 @@ export default function SeriesDetail() {
           </h2>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {cast.map((c) => (
-              <div key={c.id} className="rounded-2xl border border-line bg-panel/50 p-4">
+              <div key={c.id} className="flex gap-3 rounded-2xl border border-line bg-panel/50 p-4">
+                {CHARACTER_ART[c.id] && <img src={CHARACTER_ART[c.id].portrait} alt={CHARACTER_ART[c.id].alt} className="h-24 w-20 shrink-0 rounded-xl object-cover" loading="lazy" />}
+                <div className="min-w-0">
                 <p className="font-medium text-ink">{c.name}</p>
                 <p className="mt-1 text-sm text-mute">{c.description}</p>
                 <p className="mt-2 text-xs text-gold/80">{c.personality}</p>
+                </div>
               </div>
             ))}
           </div>

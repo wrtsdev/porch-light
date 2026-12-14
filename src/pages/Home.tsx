@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { useMemo } from 'react';
 import { useApp } from '../lib/store';
 import { useSeo } from '../lib/seo';
-import { keyArtFor } from '../lib/keyart';
+import { EPISODE_ART, keyArtFor } from '../lib/keyart';
 import { CoverArt } from '../components/CoverArt';
 import { Row, SeriesCard } from '../components/Shell';
 import { Button, Icon, Pill, StatusBadge } from '../components/ui';
@@ -136,14 +136,22 @@ export default function Home() {
             <Link
               key={e.id}
               to={e.status === 'placeholder' ? `/series/${featured.slug}` : `/watch/${e.id}`}
-              className={`w-40 shrink-0 rounded-2xl border p-3 ${e.status === 'placeholder' ? 'border-dashed border-line' : 'border-white/5 bg-panel hover:border-amber/40'}`}
+              className={`relative w-40 shrink-0 overflow-hidden rounded-2xl border p-3 ${e.status === 'placeholder' ? 'border-dashed border-line' : 'border-white/5 bg-panel hover:border-amber/40'}`}
             >
+              {EPISODE_ART[e.id] && (
+                <>
+                  <img src={EPISODE_ART[e.id].thumb} alt="" className="absolute inset-0 h-full w-full object-cover" style={{ objectPosition: '40% 25%' }} loading="lazy" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/50 via-55% to-black/0" />
+                </>
+              )}
+              <div className="relative">
               <p className="font-display text-2xl text-gold">{String(e.number).padStart(2, '0')}</p>
               <p className="mt-1 truncate text-sm font-medium">{e.title}</p>
               <p className="mt-0.5 line-clamp-2 text-xs text-mute">{e.logline}</p>
               <p className="mt-2 text-[11px] text-mute">
                 {e.status === 'placeholder' ? 'In development' : e.access === 'free' ? 'Free · demo footage' : `Premium · ${e.priceCredits} cr`}
               </p>
+              </div>
             </Link>
           ))}
       </Row>
