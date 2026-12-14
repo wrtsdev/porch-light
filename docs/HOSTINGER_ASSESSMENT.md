@@ -31,7 +31,7 @@ Ecommerce Growth (trial), Starter Business Email ×2, Agent Plus, Reach 500, thr
 ## Capability findings
 | Requirement | Finding |
 |---|---|
-| Node.js support | **Confirmed on Business plan**: 5 Node.js sites already run. The deploy API supports Node 18/20/22/24, npm builds, Express apps and GitHub auto-deploy. **Unlimited plan: not verifiable via API** (no sites, no account username yet). Confirm in hPanel. |
+| Node.js support | **Confirmed on Business plan**: 5 Node.js sites already run. The deploy API supports Node 18/20/22/24, npm builds, Express apps and GitHub auto-deploy. **Unlimited plan: confirmed 2026-12-13**: Porch Light staging runs there as an Express app with MySQL. |
 | Database | MySQL/MariaDB available; app must connect to `127.0.0.1:3306`. |
 | Storage / bandwidth | Plan quotas aren't exposed by the API for Web/Cloud plans. Check hPanel → Plan details. |
 | Deployment | GitHub auto-deploy (`hosting_deploy`) or Hostinger CLI (`hostinger up`). Build status and logs are available via API. |

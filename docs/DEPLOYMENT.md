@@ -1,6 +1,14 @@
 # Deployment runbook — private staging on Hostinger
 
-> **Not executed.** Every step that creates or changes Hostinger resources needs founder authorization (Build 001 directive §4). Nothing here touches existing sites, domains, DNS, databases or email.
+> **Executed 2026-12-13 with founder authorization.** Private staging is live at https://caring-palevioletred-wolf-39.hostingersite.com (Unlimited Web Hosting plan, account u204081989, Boston datacenter, database `u204081989_porchlight`, auto-deploy from `wrtsdev/porch-light` branch `main`). No existing site, domain, DNS record, database or mailbox was touched.
+
+## Hostinger lessons (keep these true)
+- The Node runner (LiteSpeed `lsnode`) loads the entry with `require()`: **no top-level `await`** in `server/index.ts`.
+- It expects `listen()` within **3 seconds**: the server listens first and answers 503 until migrations and seeding finish.
+- With `NODE_ENV=production`, `npm install` skips devDependencies, so **build tools live in `dependencies`**.
+- `hosting_databases_setup-website` writes `DB_HOST=localhost`; the app maps it to `127.0.0.1`.
+- Its DB password is never returned, so **never use the API's full env-var replace afterwards**. It would wipe `DB_PASSWORD`. Edit single variables in hPanel instead.
+- A Git build started right at push time can fail at "clone"; start it again with `hosting_nodejs_start-build`.
 
 ## Prerequisites
 - Founder approval of F-001, F-002 and F-010 in `DECISION_LOG.md`.

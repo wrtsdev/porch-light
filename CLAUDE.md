@@ -23,6 +23,10 @@ Read this first in every development session.
 - Video: served via HMAC-signed, 1-hour URLs from `/api/media/:token`. Must move to a video CDN (Cloudflare Stream / Bunny Stream / Mux) before Stage 2; keep video delivery out of the app server.
 - AI providers, payments and CRM live behind interfaces in `server/providers.ts`. All are stubs. Do not claim an integration works until it's implemented and tested.
 
+## Deployment (staging)
+- Live: https://caring-palevioletred-wolf-39.hostingersite.com (HTTP Basic gate). Hostinger Unlimited plan, account u204081989. Pushes to `wrtsdev/porch-light` main auto-deploy.
+- Read docs/DEPLOYMENT.md "Hostinger lessons" before touching startup, dependencies or env vars.
+
 ## Engineering standards
 - TypeScript strict on both sides. `npm run typecheck && npm test && npm run build` must pass before any handoff.
 - Validate every API input with zod (`server/schemas.ts`). Never trust client prices, balances or ids for authorization.

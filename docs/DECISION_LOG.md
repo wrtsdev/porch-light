@@ -14,8 +14,8 @@
 ## Decisions needed from you
 | ID | Question | Options / recommendation | Blocks |
 |---|---|---|---|
-| F-001 | Authorize staging on Hostinger? | **Recommended:** Unlimited Web Hosting plan (empty, already paid) if hPanel shows Node.js support; else a new isolated site + DB on the Business plan | R1 |
-| F-002 | Staging URL | Free `*.hostingersite.com` temporary subdomain (no DNS change), or claim a free domain (registration) | R1 |
+| F-001 ✅ approved 2026-12-13, live | Authorize staging on Hostinger? | **Recommended:** Unlimited Web Hosting plan (empty, already paid) if hPanel shows Node.js support; else a new isolated site + DB on the Business plan | R1 |
+| F-002 ✅ temporary subdomain caring-palevioletred-wolf-39.hostingersite.com | Staging URL | Free `*.hostingersite.com` temporary subdomain (no DNS change), or claim a free domain (registration) | R1 |
 | F-003 | Approve Ep 1 adaptation choices | Mara wardrobe, Dottie wardrobe, cliffhanger line "Not this one too." (marked for review) | Ep 1 generation |
 | F-004 | Approve or replace Ep 2–5 titles | Get Inside / The First Rule / The Voice Outside / Power Failure | Catalog |
 | F-005 | Pricing assumptions | 3 free eps, 20 cr/episode, 400 cr/season, $7.99/mo, $69.99/yr, credit packs $1.99/$4.99/$9.99 | R3 |
@@ -23,4 +23,4 @@
 | F-007 | Video CDN choice | Bunny Stream (lowest $/GB) vs Cloudflare Stream (simple per-minute) vs Mux (free 100k min, strong tooling) | R2 |
 | F-008 | Ad-supported unlocks | Keep (requires ad network + server callback) or disable for launch | R2 |
 | F-009 | Payment provider for web | Stripe (recommended) and RevenueCat for native | R3 |
-| F-010 | GitHub repository | Create a private repo (e.g. `porch-light-studios/porchlight`) and connect it to Hostinger auto-deploy | R1 |
+| F-010 ✅ wrtsdev/porch-light (private), Hostinger auto-deploy on main | GitHub repository | Create a private repo (e.g. `porch-light-studios/porchlight`) and connect it to Hostinger auto-deploy | R1 |
