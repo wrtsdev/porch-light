@@ -35,7 +35,7 @@ export function createDb(config: AppConfig): Knex {
   }
   return knexFactory({
     client: 'mysql2',
-    connection: { ...config.db, charset: 'utf8mb4', timezone: 'Z' },
+    connection: { host: config.db.host, port: config.db.port, user: config.db.user, password: config.db.password, database: config.db.database, charset: 'utf8mb4', timezone: 'Z' },
     pool: { min: 0, max: 8 },
   });
 }
