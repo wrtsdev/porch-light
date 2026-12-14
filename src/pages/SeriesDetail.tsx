@@ -6,6 +6,7 @@ import type { PublicCharacter } from '../lib/api';
 import { errMsg, useApp } from '../lib/store';
 import { seriesJsonLd, useSeo } from '../lib/seo';
 import { CoverArt } from '../components/CoverArt';
+import { keyArtFor } from '../lib/keyart';
 import { Button, Icon, Pill, StatusBadge, fmtTime, inputCls } from '../components/ui';
 
 export default function SeriesDetail() {
@@ -81,12 +82,22 @@ export default function SeriesDetail() {
       .catch((x) => toast(errMsg(x), 'err'));
   }
 
+  const art = keyArtFor(s.slug);
+
   return (
-    <article className="fade-in">
-      <div className="grid gap-6 md:grid-cols-[280px_1fr]">
+    <article className="fade-in relative">
+      {art && (
+        // Series backdrop: full-bleed key art fading into the page behind the header.
+        <div className="pointer-events-none absolute -top-4 left-1/2 -z-0 h-[78vh] max-h-[820px] w-screen -translate-x-1/2 overflow-hidden" aria-hidden="true">
+          <img src={art.full} alt="" className="h-full w-full object-cover opacity-55" style={{ objectPosition: art.focus }} />
+          <div className="absolute inset-0 bg-gradient-to-b from-night/30 via-night/70 to-night" />
+          <div className="absolute inset-0 bg-gradient-to-r from-night/80 via-transparent to-night/60" />
+        </div>
+      )}
+      <div className="relative z-10 grid gap-6 md:grid-cols-[280px_1fr]">
         <div className="mx-auto w-52 md:w-full">
-          <div className="overflow-hidden rounded-3xl border border-white/5 shadow-2xl">
-            <CoverArt series={s} className="aspect-[9/16] w-full" />
+          <div className="overflow-hidden rounded-3xl border border-white/10 shadow-2xl shadow-black/60">
+            <CoverArt series={s} className="aspect-[9/16] w-full" large />
           </div>
         </div>
         <div>
@@ -147,7 +158,7 @@ export default function SeriesDetail() {
         </div>
       </div>
 
-      <section className="mt-10" aria-labelledby="eps">
+      <section className="relative z-10 mt-10" aria-labelledby="eps">
         <h2 id="eps" className="mb-3 font-display text-2xl">
           Season 1
         </h2>

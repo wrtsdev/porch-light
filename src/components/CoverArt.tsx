@@ -1,10 +1,28 @@
 import type { Series } from '../../shared/types';
+import { keyArtFor } from '../lib/keyart';
 
 /**
  * Generated, original placeholder artwork (no third-party assets). Replaced by
  * uploaded cover art once production artwork exists.
  */
-export function CoverArt({ series, className = '', showTitle = true }: { series: Series; className?: string; showTitle?: boolean }) {
+export function CoverArt({ series, className = '', showTitle = true, large = false }: { series: Series; className?: string; showTitle?: boolean; large?: boolean }) {
+  const art = keyArtFor(series.slug);
+  if (art) {
+    return (
+      <div className={`relative overflow-hidden bg-night ${className}`} style={{ containerType: 'inline-size' }}>
+        <img src={large ? art.full : art.card} alt={showTitle ? '' : art.alt} className="absolute inset-0 h-full w-full object-cover" style={{ objectPosition: art.focus }} loading={large ? 'eager' : 'lazy'} decoding="async" />
+        {showTitle && (
+          <>
+            <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/10 to-transparent" />
+            <p className="absolute inset-x-2 bottom-[7%] text-center font-display text-[clamp(0.9rem,4.5cqw,1.6rem)] leading-tight text-ink drop-shadow">
+              {series.title}
+            </p>
+          </>
+        )}
+        {showTitle && <span className="sr-only">{art.alt}</span>}
+      </div>
+    );
+  }
   const { from, to, glow, motif } = series.art;
   const id = series.id.replace(/[^a-z0-9]/gi, '');
   return (

@@ -81,6 +81,9 @@ export function createApp(db: Knex, config: AppConfig) {
         `<link rel="canonical" href="${esc(url)}">`,
         `<meta property="og:url" content="${esc(url)}">`,
         `<meta property="og:type" content="video.tv_show">`,
+        ...(fs.existsSync(path.join(config.webDir, 'og', `${s.slug}.jpg`))
+          ? [`<meta property="og:image" content="${esc(`${config.publicOrigin}/og/${s.slug}.jpg`)}">`, `<meta property="og:image:width" content="1200">`, `<meta property="og:image:height" content="630">`, `<meta name="twitter:image" content="${esc(`${config.publicOrigin}/og/${s.slug}.jpg`)}">`]
+          : []),
         `<meta name="robots" content="${config.stagingBasicAuth ? 'noindex' : 'index,follow'}">`,
         `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>`,
       ].join('');

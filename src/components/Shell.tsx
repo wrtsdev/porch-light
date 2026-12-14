@@ -37,7 +37,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const immersive = loc.pathname.startsWith('/watch');
   const isStaff = user?.roles.some((r) => r === 'admin' || r === 'producer' || r === 'analyst');
   return (
-    <div className="min-h-screen bg-night text-ink">
+    <div className="min-h-screen overflow-x-clip bg-night text-ink">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-full focus:bg-amber focus:px-4 focus:py-2 focus:text-night">
         Skip to content
       </a>

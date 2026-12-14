@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { useMemo } from 'react';
 import { useApp } from '../lib/store';
 import { useSeo } from '../lib/seo';
+import { keyArtFor } from '../lib/keyart';
 import { CoverArt } from '../components/CoverArt';
 import { Row, SeriesCard } from '../components/Shell';
 import { Button, Icon, Pill, StatusBadge } from '../components/ui';
@@ -29,10 +30,42 @@ export default function Home() {
   if (!ready) return <div className="py-24 text-center text-mute">Loading…</div>;
   if (!featured) return <div className="py-24 text-center text-mute">No series yet.</div>;
   const firstEp = episodes.find((e) => e.seriesId === featured.id && e.number === 1);
+  const art = keyArtFor(featured.slug);
 
   return (
     <div className="fade-in">
       {/* Featured hero */}
+      {art ? (
+        <section className="relative -mx-4 overflow-hidden md:mx-0 md:rounded-3xl" aria-label="Featured series">
+          <img src={art.full} alt={art.alt} className="absolute inset-0 h-full w-full object-cover md:left-auto md:w-[62%]" style={{ objectPosition: art.focus }} fetchPriority="high" />
+          <div className="absolute inset-0 bg-gradient-to-t from-night from-30% via-night/60 via-55% to-night/0 md:bg-gradient-to-r md:from-night md:from-10% md:via-night/70 md:via-45% md:to-night/0" />
+          <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-night to-transparent" />
+          <div className="relative z-10 flex max-w-2xl flex-col justify-end gap-3 p-6 pt-[52vh] md:min-h-[560px] md:p-12 md:pt-24">
+            <div className="flex flex-wrap items-center gap-2">
+              <Pill tone="amber">Porch Light Original</Pill>
+              <StatusBadge status={featured.status} />
+              <Pill>{featured.contentRating}</Pill>
+            </div>
+            <h1 className="font-display text-4xl leading-tight text-ink md:text-6xl">{featured.title}</h1>
+            <p className="text-lg text-gold">{featured.tagline}</p>
+            <p className="max-w-xl text-sm text-mute md:text-base">{featured.synopsis}</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {firstEp && (
+                <Link to={`/watch/${firstEp.id}`}>
+                  <Button size="lg">
+                    <Icon name="play" filled className="h-4 w-4" /> Watch Episode 1 free
+                  </Button>
+                </Link>
+              )}
+              <Link to={`/series/${featured.slug}`}>
+                <Button size="lg" variant="ghost">
+                  Details
+                </Button>
+              </Link>
+            </div>
+          </div>
+        </section>
+      ) : (
       <section className="relative -mx-4 overflow-hidden md:mx-0 md:rounded-3xl" aria-label="Featured series">
         <div className="grid md:grid-cols-[1fr_320px]">
           <div className="relative z-10 flex flex-col justify-end gap-3 p-6 pt-56 md:p-10 md:pt-24">
@@ -66,6 +99,7 @@ export default function Home() {
         </div>
         <div className="absolute inset-0 -z-0 hidden bg-gradient-to-br from-navy via-night to-charcoal md:block" />
       </section>
+      )}
 
       {/* Promotional banner */}
       {!user?.subscription || user.subscription.status !== 'active' ? (
