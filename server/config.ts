@@ -1,4 +1,6 @@
+import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 /** All configuration comes from environment variables (see .env.example). */
 export interface AppConfig {
@@ -20,7 +22,16 @@ export interface AppConfig {
   maxVideoBytes: number;
 }
 
-export const ROOT = process.cwd();
+/** Project root (folder holding package.json), found from this file so the working directory doesn't matter. */
+function findRoot() {
+  let dir = path.dirname(fileURLToPath(import.meta.url));
+  for (let i = 0; i < 5; i++) {
+    if (fs.existsSync(path.join(dir, 'package.json'))) return dir;
+    dir = path.dirname(dir);
+  }
+  return process.cwd();
+}
+export const ROOT = findRoot();
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const mode = (env.NODE_ENV as AppConfig['env']) ?? 'development';
