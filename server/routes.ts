@@ -16,6 +16,13 @@ import { BUNNY_TUS_ENDPOINT, bunnyReady, createBunnyVideo, getBunnyVideo, listBu
 import { z } from 'zod';
 
 const DEMO_VIDEO = path.join(ROOT, 'src', 'assets', 'demo-ctl.mp4');
+const IMAGE_MAGIC: Record<string, (b: Buffer) => boolean> = {
+  'image/jpeg': (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
+  'image/png': (b) => b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])),
+  'image/webp': (b) => b.subarray(0, 4).toString('latin1') === 'RIFF' && b.subarray(8, 12).toString('latin1') === 'WEBP',
+};
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+
 const VIDEO_MAGIC: Record<string, (b: Buffer) => boolean> = {
   'video/mp4': (b) => b.subarray(4, 8).toString('latin1') === 'ftyp',
   'video/quicktime': (b) => ['ftyp', 'moov', 'wide', 'mdat'].includes(b.subarray(4, 8).toString('latin1')),
@@ -501,6 +508,65 @@ export function apiRouter(db: Knex, config: AppConfig) {
     await db('episodes').where({ id: ep.id }).update({ video_asset_id: asset.id, status: ep.status === 'placeholder' ? 'demo' : ep.status, updated_at: nowIso() });
     await audit(db, u.email, 'episode.video_attach', `${ep.id} <- bunny ${asset.storage_key} (${asset.filename})`, req.ip);
     res.json(fromRow('episodes', (await db('episodes').where({ id: ep.id }).first())!));
+  });
+
+  // ---------- character reference images (stored on the server, staff-only) ----------
+  studio.post('/characters/:id/images', async (req, res) => {
+    const u = requireRole(req, 'admin', 'producer');
+    const ch = await db(TABLE.characters).where({ id: req.params.id }).first();
+    if (!ch) throw new HttpError(404, 'Save the character first, then add images.');
+    const mime = (req.get('content-type') ?? '').split(';')[0];
+    if (!IMAGE_MAGIC[mime]) throw new HttpError(415, 'Use a JPEG, PNG or WebP image.');
+    const body = req.body as Buffer;
+    if (!Buffer.isBuffer(body) || !body.length) throw new HttpError(400, 'Empty image.');
+    if (body.length > MAX_IMAGE_BYTES) throw new HttpError(413, 'Image is larger than 10 MB.');
+    if (!IMAGE_MAGIC[mime](body)) throw new HttpError(415, 'File content does not match its image type.');
+    const ids: string[] = JSON.parse(ch.reference_image_asset_ids || '[]');
+    if (ids.length >= 50) throw new HttpError(400, 'A character can have at most 50 reference images.');
+    const filename = (req.get('x-filename') ?? 'reference').replace(/[^A-Za-z0-9._ -]/g, '').slice(0, 120) || 'reference';
+    const madeWith = (req.get('x-made-with') ?? '').replace(/[^A-Za-z0-9 ._()-]/g, '').slice(0, 80);
+    const assetId = newId('img');
+    const key = `images/${assetId}.${mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg'}`;
+    fs.mkdirSync(path.join(config.uploadDir, 'images'), { recursive: true });
+    fs.writeFileSync(path.join(config.uploadDir, key), body, { flag: 'wx' });
+    const now = nowIso();
+    await db('media_assets').insert({
+      id: assetId, kind: 'image', filename, mime, bytes: body.length, storage: 'local', storage_key: key,
+      sha256: crypto.createHash('sha256').update(body).digest('hex'), uploaded_by: u.id, created_at: now,
+    });
+    await db('asset_rights').insert({
+      id: newId('rgt'), subject_type: 'media_asset', subject_id: assetId, source: 'ai-generated', provider: madeWith || null,
+      license: 'Pending review', commercial_use_cleared: false,
+      provenance_notes: `Uploaded ${now.slice(0, 10)} by ${u.email} as "${filename}"${madeWith ? `, made with ${madeWith}` : ''}. Record the prompt, seed and tool terms before commercial use.`,
+      likeness_consent: 'not-applicable', updated_at: now,
+    });
+    await db(TABLE.characters).where({ id: ch.id }).update({ reference_image_asset_ids: JSON.stringify([...ids, assetId]), updated_at: now });
+    await audit(db, u.email, 'character.image_add', `${ch.name} <- ${filename}`, req.ip);
+    res.status(201).json({ assetId, referenceImageAssetIds: [...ids, assetId] });
+  });
+
+  studio.delete('/characters/:id/images/:assetId', async (req, res) => {
+    const u = requireRole(req, 'admin', 'producer');
+    const ch = await db(TABLE.characters).where({ id: req.params.id }).first();
+    if (!ch) throw new HttpError(404, 'Character not found');
+    const ids: string[] = JSON.parse(ch.reference_image_asset_ids || '[]');
+    if (!ids.includes(req.params.assetId)) throw new HttpError(404, 'Image not found on this character');
+    const next = ids.filter((x) => x !== req.params.assetId);
+    await db(TABLE.characters).where({ id: ch.id }).update({ reference_image_asset_ids: JSON.stringify(next), updated_at: nowIso() });
+    // The file and its provenance record are kept (audit trail); only the link is removed.
+    await audit(db, u.email, 'character.image_remove', `${ch.name} -/-> ${req.params.assetId}`, req.ip);
+    res.json({ referenceImageAssetIds: next });
+  });
+
+  /** Staff-only image file (session cookie), private cache. */
+  studio.get('/media/:assetId/file', async (req, res) => {
+    requireRole(req, 'admin', 'producer', 'analyst');
+    const asset = await db('media_assets').where({ id: req.params.assetId, kind: 'image', storage: 'local' }).first();
+    if (!asset) throw new HttpError(404, 'Image not found');
+    const file = path.resolve(config.uploadDir, asset.storage_key);
+    if (!file.startsWith(path.resolve(config.uploadDir) + path.sep)) throw new HttpError(400, 'Bad path');
+    if (!fs.existsSync(file)) throw new HttpError(404, 'Image file is missing on the server');
+    res.set('Cache-Control', 'private, max-age=86400').set('X-Content-Type-Options', 'nosniff').type(asset.mime).sendFile(file);
   });
 
   studio.get('/media/:assetId/status', async (req, res) => {

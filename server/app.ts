@@ -41,7 +41,9 @@ export function createApp(db: Knex, config: AppConfig) {
   app.use(stagingGate(config));
   app.use(cookieParser());
   app.use('/api', rateLimit({ windowMs: 60_000, limit: config.env === 'test' ? 10_000 : 300, standardHeaders: 'draft-7', legacyHeaders: false }));
-  app.use('/api', (req, res, next) => (req.path.endsWith('/video') ? next() : express.json({ limit: '1mb' })(req, res, next)));
+  // Raw bodies: videos stream to disk; character images arrive as one buffer (≤10 MB).
+  app.use('/api/studio/characters/:id/images', express.raw({ type: ['image/jpeg', 'image/png', 'image/webp'], limit: '10mb' }));
+  app.use('/api', (req, res, next) => (req.path.endsWith('/video') || /\/characters\/[^/]+\/images$/.test(req.path) ? next() : express.json({ limit: '1mb' })(req, res, next)));
   app.use('/api', csrfGuard(config));
   app.use('/api', sessionMiddleware(db));
   app.use('/api', (_req, res, next) => {

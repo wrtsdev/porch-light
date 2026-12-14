@@ -2,22 +2,43 @@ import { useEffect, useState } from 'react';
 import type { AssetRights, Character } from '../../../shared/types';
 import { uid } from '../../lib/api';
 import { useApp } from '../../lib/store';
-import { getAssetUrl, putAsset, validateUpload } from '../../lib/mediaStore';
+import { validateUpload } from '../../lib/mediaStore';
+import { errMsg } from '../../lib/store';
 import { Button, Field, Icon, Modal, Pill, inputCls } from '../../components/ui';
 import { useResource } from './useResource';
 
-function RefImage({ id }: { id: string }) {
+function RefImage({ id, onRemove, big }: { id: string; onRemove?: () => void; big?: boolean }) {
+  const { api } = useApp();
   const [src, setSrc] = useState<string>();
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
-    void getAssetUrl(id).then(setSrc);
-  }, [id]);
-  return src ? <img src={src} alt="Reference" className="h-20 w-14 rounded-lg object-cover" /> : <div className="h-20 w-14 rounded-lg bg-white/5" />;
+    void api.imageUrl(id).then(setSrc);
+  }, [api, id]);
+  const size = big ? 'h-40 w-32' : 'h-20 w-14';
+  return (
+    <div className={`relative ${size}`}>
+      {src && !failed ? (
+        <a href={src} target="_blank" rel="noreferrer" aria-label="Open reference image">
+          <img src={src} alt="Reference" onError={() => setFailed(true)} className={`${size} rounded-lg object-cover`} />
+        </a>
+      ) : (
+        <div className={`${size} flex items-center justify-center rounded-lg bg-white/5 p-1 text-center text-[10px] text-mute`}>{failed ? 'Not on this device' : ''}</div>
+      )}
+      {onRemove && (
+        <button type="button" onClick={onRemove} aria-label="Remove reference image" className="absolute -right-1.5 -top-1.5 rounded-full bg-night p-0.5 text-mute ring-1 ring-line hover:text-red-300">
+          <Icon name="x" className="h-3.5 w-3.5" />
+        </button>
+      )}
+    </div>
+  );
 }
 
 export default function Casting() {
-  const { series, toast } = useApp();
+  const { series, toast, api } = useApp();
   const chars = useResource('characters');
   const [edit, setEdit] = useState<Character | null>(null);
+  const [madeWith, setMadeWith] = useState('ChatGPT');
+  const [uploading, setUploading] = useState(false);
 
   const blank = (): Character => ({
     id: uid('chr'),
@@ -35,13 +56,39 @@ export default function Casting() {
     provisional: true,
   });
 
-  async function addRef(file?: File) {
-    if (!file || !edit) return;
-    const err = validateUpload(file, 'image');
-    if (err) return toast(err, 'err');
-    const id = uid('img');
-    await putAsset(id, file);
-    setEdit({ ...edit, referenceImageAssetIds: [...edit.referenceImageAssetIds, id] });
+  async function addRef(files?: FileList | null) {
+    if (!files?.length || !edit) return;
+    const list = Array.from(files);
+    for (const f of list) {
+      const err = validateUpload(f, 'image');
+      if (err) return toast(`${f.name}: ${err}`, 'err');
+    }
+    if (!edit.name.trim()) return toast('Give the character a name first', 'err');
+    setUploading(true);
+    try {
+      // Images attach to the saved record, so save a new character first.
+      if (!chars.items.some((c) => c.id === edit.id)) await api.save('characters', edit);
+      let ids = edit.referenceImageAssetIds;
+      for (const f of list) ids = await api.addCharacterImage(edit.id, f, madeWith);
+      setEdit({ ...edit, referenceImageAssetIds: ids });
+      await chars.refresh();
+      toast(list.length > 1 ? `${list.length} images saved` : 'Image saved');
+    } catch (x) {
+      toast(errMsg(x), 'err');
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  async function removeRef(assetId: string) {
+    if (!edit) return;
+    try {
+      const ids = await api.removeCharacterImage(edit.id, assetId);
+      setEdit({ ...edit, referenceImageAssetIds: ids });
+      await chars.refresh();
+    } catch (x) {
+      toast(errMsg(x), 'err');
+    }
   }
 
   const set = <K extends keyof Character>(k: K, v: Character[K]) => edit && setEdit({ ...edit, [k]: v });
@@ -73,7 +120,15 @@ export default function Casting() {
             </div>
             <p className="mt-2 text-sm text-ink/90">{c.description}</p>
             <p className="mt-1 text-xs text-mute">Wardrobe: {c.wardrobe || '—'}</p>
-            <p className="mt-1 text-xs text-mute">{c.referenceImageAssetIds.length} reference image(s)</p>
+            {c.referenceImageAssetIds.length > 0 ? (
+              <div className="mt-3 flex gap-2">
+                {c.referenceImageAssetIds.slice(0, 4).map((id) => (
+                  <RefImage key={id} id={id} />
+                ))}
+              </div>
+            ) : (
+              <p className="mt-1 text-xs text-mute">No reference images yet</p>
+            )}
           </button>
         ))}
       </div>
@@ -120,15 +175,21 @@ export default function Casting() {
               </Field>
             </div>
             <div className="sm:col-span-2">
-              <p className="mb-1 text-sm text-mute">Reference images</p>
-              <div className="flex flex-wrap items-center gap-2">
+              <p className="mb-1 text-sm text-mute">Reference images {api.mode === 'http' ? '(saved on the server, visible on every device)' : '(demo: saved in this browser)'}</p>
+              <div className="flex flex-wrap items-center gap-3">
                 {edit.referenceImageAssetIds.map((id) => (
-                  <RefImage key={id} id={id} />
+                  <RefImage key={id} id={id} big onRemove={() => removeRef(id)} />
                 ))}
-                <label className="flex h-20 w-14 cursor-pointer items-center justify-center rounded-lg border border-dashed border-line text-mute hover:text-gold">
+                <label className={`flex h-40 w-32 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-line text-xs text-mute hover:text-gold ${uploading ? 'opacity-60' : ''}`}>
                   <Icon name="upload" />
-                  <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => addRef(e.target.files?.[0])} aria-label="Add reference image" />
+                  {uploading ? 'Saving…' : 'Add images'}
+                  <input type="file" multiple accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={uploading} onChange={(e) => { void addRef(e.target.files); e.target.value = ''; }} aria-label="Add reference images" />
                 </label>
+              </div>
+              <div className="mt-2 max-w-xs">
+                <Field label="Made with" hint="Recorded with each new image for rights and provenance.">
+                  <input className={inputCls} value={madeWith} onChange={(e) => setMadeWith(e.target.value)} placeholder="e.g. ChatGPT, OpenArt" />
+                </Field>
               </div>
             </div>
             <fieldset className="rounded-2xl border border-line p-3 sm:col-span-2">

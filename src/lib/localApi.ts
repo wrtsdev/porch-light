@@ -475,6 +475,32 @@ export class LocalApi implements PorchLightApi {
     this.persist();
     return ep;
   }
+  async addCharacterImage(characterId: string, file: File) {
+    await this.requireRole('admin', 'producer');
+    const err = validateUpload(file, 'image');
+    if (err) throw new ApiError(err);
+    const s = await this.db();
+    const c = s.characters.find((x) => x.id === characterId);
+    if (!c) throw new ApiError('Save the character first, then add images.');
+    const id = uid('img');
+    await putAsset(id, file);
+    c.referenceImageAssetIds = [...c.referenceImageAssetIds, id];
+    await this.audit('character.image_add', `${c.name} <- ${file.name}`);
+    this.persist();
+    return c.referenceImageAssetIds;
+  }
+  async removeCharacterImage(characterId: string, assetId: string) {
+    await this.requireRole('admin', 'producer');
+    const s = await this.db();
+    const c = s.characters.find((x) => x.id === characterId);
+    if (!c) throw new ApiError('Character not found', 404);
+    c.referenceImageAssetIds = c.referenceImageAssetIds.filter((x) => x !== assetId);
+    this.persist();
+    return c.referenceImageAssetIds;
+  }
+  imageUrl(assetId: string) {
+    return getAssetUrl(assetId);
+  }
   async mediaStatus() {
     return { label: 'Ready', ready: true, encodeProgress: 100 };
   }

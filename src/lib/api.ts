@@ -112,6 +112,10 @@ export interface PorchLightApi {
   /** Local disk / IndexedDB, or direct-to-Bunny Stream when the video service is set up. */
   attachVideo(episodeId: string, file: File, onProgress?: (p: UploadProgress) => void): Promise<Episode & { pendingAssetId?: string }>;
   mediaStatus(assetId: string): Promise<MediaStatus>;
+  /** Character reference images: on the server (live site) or in this browser (demo). */
+  addCharacterImage(characterId: string, file: File, madeWith: string): Promise<string[]>;
+  removeCharacterImage(characterId: string, assetId: string): Promise<string[]>;
+  imageUrl(assetId: string): Promise<string | undefined>;
   getVideoService(): Promise<VideoServiceInfo>;
   saveVideoService(patch: { libraryId?: string; cdnHostname?: string; apiKey?: string; tokenKey?: string }): Promise<VideoServiceInfo>;
   testVideoService(): Promise<{ ok: boolean; videoCount: number; tokenAuth: boolean; playback: { checked: boolean; ok?: boolean; status?: number; title?: string } }>;

@@ -87,6 +87,18 @@ export class HttpApi implements PorchLightApi {
     const ep = await this.req<Episode>('POST', `/studio/episodes/${episodeId}/video/bunny/${start.assetId}/complete`, {});
     return { ...ep, pendingAssetId: start.assetId };
   };
+  addCharacterImage = async (characterId: string, file: File, madeWith: string) =>
+    (
+      await this.req<{ referenceImageAssetIds: string[] }>('POST', `/studio/characters/${encodeURIComponent(characterId)}/images`, file, {
+        'Content-Type': file.type,
+        'X-Filename': file.name.replace(/[^A-Za-z0-9._ -]/g, ''),
+        'X-Made-With': madeWith.replace(/[^A-Za-z0-9 ._()-]/g, '').slice(0, 80),
+      })
+    ).referenceImageAssetIds;
+  removeCharacterImage = async (characterId: string, assetId: string) =>
+    (await this.req<{ referenceImageAssetIds: string[] }>('DELETE', `/studio/characters/${encodeURIComponent(characterId)}/images/${encodeURIComponent(assetId)}`))
+      .referenceImageAssetIds;
+  imageUrl = async (assetId: string) => `${this.base}/studio/media/${encodeURIComponent(assetId)}/file`;
   mediaStatus = (assetId: string) => this.req<MediaStatus>('GET', `/studio/media/${assetId}/status`);
   getVideoService = () => this.req<VideoServiceInfo>('GET', '/studio/video-service');
   saveVideoService = (patch: { libraryId?: string; cdnHostname?: string; apiKey?: string; tokenKey?: string }) =>
